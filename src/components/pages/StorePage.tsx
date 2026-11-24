@@ -20,16 +20,33 @@ export const StorePage: React.FC<StorePageProps> = ({
 }) => {
   const navigate = useNavigate();
   const [products, setProducts] = useState<Product[]>([]);
+  const [cargando, setCargando] = useState(true);
   const [mostrarCarritoLateral, setMostrarCarritoLateral] = useState(false);
 
   useEffect(() => {
-    setProducts(productService.getProducts());
+    const cargarProductos = async () => {
+      try {
+        const datos = await productService.getProducts();
+        setProducts(datos);
+      } catch (error) {
+        console.error('Error al cargar productos:', error);
+      } finally {
+        setCargando(false);
+      }
+    };
+    cargarProductos();
   }, []);
 
-  // Al agregar un producto, ejecutamos la función de añadir y desplegamos el panel derecho
   const handleAgregarYMostrar = (product: Product) => {
     onAddToCart(product);
     setMostrarCarritoLateral(true);
+  };
+
+  const resolverRutaImagen = (imagen: string) => {
+    if (imagen.startsWith('http://') || imagen.startsWith('https://') || imagen.startsWith('/')) {
+      return imagen;
+    }
+    return `/img/${imagen}`;
   };
 
   const total = cart.reduce((acc, item) => acc + item.product.precio * item.cantidad, 0);
@@ -37,7 +54,6 @@ export const StorePage: React.FC<StorePageProps> = ({
 
   return (
     <div className="py-2 position-relative">
-      {/* Encabezado y resumen del carrito */}
       <div className="d-flex justify-content-between align-items-center mb-4">
         <div>
           <h2 className="fw-bold text-dark mb-1">Catálogo de Productos</h2>
@@ -47,20 +63,22 @@ export const StorePage: React.FC<StorePageProps> = ({
           variant="outline-secondary"
           onClick={() => setMostrarCarritoLateral(!mostrarCarritoLateral)}
           className="position-relative"
-          >       
+        >
           🛒 Carrito Lateral
           {totalCantidad > 0 && (
-          <span className="position-absolute top-0 start-100 translate-middle badge rounded-pill bg-danger">
-            {totalCantidad}
-          </span>
+            <span className="position-absolute top-0 start-100 translate-middle badge rounded-pill bg-danger">
+              {totalCantidad}
+            </span>
           )}
         </Button>
       </div>
 
-      {/* Grilla de Productos */}
-      <ProductGrid products={products} onAddToCart={handleAgregarYMostrar} />
+      {cargando ? (
+        <div className="text-center py-5 text-muted">Cargando productos desde el servidor...</div>
+      ) : (
+        <ProductGrid products={products} onAddToCart={handleAgregarYMostrar} />
+      )}
 
-      {/* OVERLAY / FONDO OSCURO SI EL PANEL ESTÁ ABIERTO */}
       {mostrarCarritoLateral && (
         <div
           className="position-fixed top-0 start-0 w-100 h-100"
@@ -69,9 +87,8 @@ export const StorePage: React.FC<StorePageProps> = ({
         />
       )}
 
-      {/* APARTADO LATERAL DERECHO (DRAWER / OFFCANVAS CARRITO) */}
       <div
-        className={`position-fixed top-0 end-0 h-100 bg-white shadow-lg d-flex flex-column transition-all`}
+        className="position-fixed top-0 end-0 h-100 bg-white shadow-lg d-flex flex-column transition-all"
         style={{
           width: '380px',
           maxWidth: '90vw',
@@ -80,7 +97,6 @@ export const StorePage: React.FC<StorePageProps> = ({
           transition: 'transform 0.3s ease-in-out',
         }}
       >
-        {/* Cabecera del Panel */}
         <div className="p-3 bg-dark text-white d-flex justify-content-between align-items-center">
           <h5 className="mb-0 fw-bold">🛒 Mi Carrito ({totalCantidad})</h5>
           <button
@@ -90,7 +106,6 @@ export const StorePage: React.FC<StorePageProps> = ({
           />
         </div>
 
-        {/* Lista de Ítems Agregados */}
         <div className="flex-grow-1 p-3 overflow-auto">
           {cart.length === 0 ? (
             <div className="text-center py-5 text-muted">
@@ -106,11 +121,7 @@ export const StorePage: React.FC<StorePageProps> = ({
                   className="d-flex align-items-center gap-2 p-2 border rounded bg-light"
                 >
                   <img
-                    src={
-                      item.product.imagen.startsWith('/')
-                        ? item.product.imagen
-                        : `/img/${item.product.imagen}`
-                    }
+                    src={resolverRutaImagen(item.product.imagen)}
                     alt={item.product.nombre}
                     style={{ width: '48px', height: '48px', objectFit: 'contain' }}
                   />
@@ -158,7 +169,6 @@ export const StorePage: React.FC<StorePageProps> = ({
           )}
         </div>
 
-        {/* Pie con Total y Botón Ver Carrito Completo */}
         {cart.length > 0 && (
           <div className="p-3 border-top bg-light">
             <div className="d-flex justify-content-between align-items-center mb-3">

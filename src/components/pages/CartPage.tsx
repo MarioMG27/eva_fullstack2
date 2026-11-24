@@ -4,6 +4,7 @@ import type { CartItem } from '../../types';
 import { CartRowItem } from '../molecules/CartRowItem';
 import { Button } from '../atoms/Button';
 import { authService } from '../../services/authService';
+import { ordenService } from '../../services/ordenService';
 
 interface CartPageProps {
   cart: CartItem[];
@@ -20,6 +21,11 @@ export const CartPage: React.FC<CartPageProps> = ({
 }) => {
   const navigate = useNavigate();
   const [checkoutSuccess, setCheckoutSuccess] = useState(false);
+  const [ordenCreadaId, setOrdenCreadaId] = useState<number | undefined>();
+  const [metodoPago, setMetodoPago] = useState('Tarjeta de Débito / Crédito');
+  const [direccionEnvio, setDireccionEnvio] = useState('Retiro en clínica veterinaria');
+  const [procesando, setProcesando] = useState(false);
+
   const user = authService.getCurrentUser();
 
   const total = cart.reduce(
@@ -27,42 +33,47 @@ export const CartPage: React.FC<CartPageProps> = ({
     0
   );
 
-  const handleCheckout = () => {
-    // Si NO hay usuario con sesión iniciada, redirigir a Login guardando la intención de compra
+  const handleCheckout = async () => {
     if (!user) {
       navigate('/login', { state: { fromCart: true } });
       return;
     }
 
-    // Registrar la compra asociada al usuario autenticado en localStorage
-    const nuevaOrden = {
-      id: Date.now(),
-      usuarioEmail: user.email,
-      usuarioNombre: user.nombre,
-      items: cart,
-      total,
-      fecha: new Date().toLocaleDateString('es-CL'),
-    };
+    if (!user.id) {
+      alert('Tu sesión no tiene un ID de usuario válido. Cierra sesión y vuelve a ingresar.');
+      return;
+    }
 
-    const ordenesAnteriores = JSON.parse(
-      localStorage.getItem('petshop_user_orders') || '[]'
-    );
-    localStorage.setItem(
-      'petshop_user_orders',
-      JSON.stringify([nuevaOrden, ...ordenesAnteriores])
-    );
+    setProcesando(true);
+    try {
+      const ordenCreada = await ordenService.crearOrden({
+        usuarioId: user.id,
+        total,
+        metodoPago,
+        direccionEnvio,
+        items: cart,
+      });
 
-    setCheckoutSuccess(true);
-    onClearCart();
+      setOrdenCreadaId(ordenCreada.id);
+      setCheckoutSuccess(true);
+      onClearCart();
+    } catch (error) {
+      console.error('Error al procesar la compra:', error);
+      alert('No se pudo registrar la orden. Verifica que el microservicio ordenes (8086) esté activo.');
+    } finally {
+      setProcesando(false);
+    }
   };
 
   if (checkoutSuccess) {
     return (
       <div className="text-center py-5 my-4">
         <div className="display-1 text-success mb-3">🎉</div>
-        <h2 className="fw-bold text-success mb-2">¡Compra Realizada con Éxito!</h2>
+        <h2 className="fw-bold text-success mb-2">
+          ¡Compra Realizada con Éxito! {ordenCreadaId ? `(Orden #${ordenCreadaId})` : ''}
+        </h2>
         <p className="text-muted mb-4">
-          Gracias por tu pedido, <strong>{user?.nombre}</strong>. Hemos vinculado tu compra a tu cuenta ({user?.email}).
+          Gracias por tu pedido, <strong>{user?.nombre}</strong>. Hemos registrado tu compra en la base de datos ({user?.email}).
         </p>
         <div className="d-flex justify-content-center gap-3">
           <Button variant="primary" onClick={() => navigate('/tienda')}>
@@ -146,6 +157,33 @@ export const CartPage: React.FC<CartPageProps> = ({
           <div className="card shadow-sm border-0 bg-light p-3">
             <h5 className="fw-bold mb-3">Resumen del Pedido</h5>
 
+            {user && (
+              <>
+                <div className="mb-3">
+                  <label className="form-label small fw-bold">Método de Pago</label>
+                  <select
+                    className="form-select form-select-sm"
+                    value={metodoPago}
+                    onChange={(e) => setMetodoPago(e.target.value)}
+                  >
+                    <option value="Tarjeta de Débito / Crédito">Tarjeta de Débito / Crédito</option>
+                    <option value="Transferencia Bancaria">Transferencia Bancaria</option>
+                    <option value="Pago en Clínica">Pago en Clínica</option>
+                  </select>
+                </div>
+
+                <div className="mb-3">
+                  <label className="form-label small fw-bold">Dirección / Modalidad de Entrega</label>
+                  <input
+                    type="text"
+                    className="form-control form-control-sm"
+                    value={direccionEnvio}
+                    onChange={(e) => setDireccionEnvio(e.target.value)}
+                  />
+                </div>
+              </>
+            )}
+
             <div className="d-flex justify-content-between mb-2">
               <span className="text-muted">Subtotal</span>
               <span className="fw-semibold">${total.toLocaleString('es-CL')}</span>
@@ -169,8 +207,13 @@ export const CartPage: React.FC<CartPageProps> = ({
               variant="success"
               className="w-100 py-2 fs-6 fw-bold"
               onClick={handleCheckout}
+              disabled={procesando}
             >
-              {user ? 'Finalizar Compra' : 'Iniciar Sesión para Pagar'}
+              {procesando
+                ? 'Procesando Pedido...'
+                : user
+                ? 'Finalizar Compra'
+                : 'Iniciar Sesión para Pagar'}
             </Button>
 
             <Link

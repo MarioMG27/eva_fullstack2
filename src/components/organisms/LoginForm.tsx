@@ -3,14 +3,15 @@ import { FormField } from '../molecules/FormField';
 import { Button } from '../atoms/Button';
 
 interface LoginFormProps {
-  onLoginSubmit: (email: string) => boolean;
+  onLoginSubmit: (email: string) => Promise<boolean>;
 }
 
 export const LoginForm: React.FC<LoginFormProps> = ({ onLoginSubmit }) => {
   const [email, setEmail] = useState('');
   const [error, setError] = useState('');
+  const [cargando, setCargando] = useState(false);
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setError('');
 
@@ -19,9 +20,14 @@ export const LoginForm: React.FC<LoginFormProps> = ({ onLoginSubmit }) => {
       return;
     }
 
-    const success = onLoginSubmit(email);
-    if (!success) {
-      setError('Correo no encontrado. Prueba con un correo de prueba.');
+    setCargando(true);
+    try {
+      const success = await onLoginSubmit(email);
+      if (!success) {
+        setError('Correo no encontrado en la base de datos. Asegúrate de haber creado los usuarios de prueba.');
+      }
+    } finally {
+      setCargando(false);
     }
   };
 
@@ -47,8 +53,13 @@ export const LoginForm: React.FC<LoginFormProps> = ({ onLoginSubmit }) => {
           error={error}
         />
 
-        <Button type="submit" variant="primary" className="w-100 mt-2 py-2 fw-semibold">
-          Ingresar
+        <Button
+          type="submit"
+          variant="primary"
+          className="w-100 mt-2 py-2 fw-semibold"
+          disabled={cargando}
+        >
+          {cargando ? 'Verificando...' : 'Ingresar'}
         </Button>
       </form>
 

@@ -6,7 +6,7 @@ export interface CompraHistorial {
   fecha: string;
   total: number;
   items: string[];
-  estado: 'Entregado' | 'En proceso';
+  estado: 'Entregado' | 'En proceso' | 'Procesado';
 }
 
 interface HistorialComprasTablaProps {

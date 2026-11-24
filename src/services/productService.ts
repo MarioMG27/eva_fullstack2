@@ -1,51 +1,94 @@
 import type { Product } from '../types';
-import { INITIAL_PRODUCTS } from './initialData';
 
-const PRODUCTS_KEY = 'petshop_products';
+const API_PRODUCTOS_URL = 'http://localhost:8085/api/productos';
+
+// Mapea la entidad Producto de Java (imagenUrl) a la interfaz Product de React (imagen)
+const mapProductFromApi = (apiProd: any): Product => ({
+  id: apiProd.id,
+  nombre: apiProd.nombre,
+  precio: apiProd.precio,
+  imagen: apiProd.imagenUrl || 'https://via.placeholder.com/300',
+  categoria: apiProd.categoria,
+  descripcion: apiProd.descripcion || '',
+  oferta: false,
+});
 
 export const productService = {
-  // Obtener todos los productos (o inicializarlos si no existen)
-  getProducts: (): Product[] => {
-    const data = localStorage.getItem(PRODUCTS_KEY);
-    if (!data) {
-      localStorage.setItem(PRODUCTS_KEY, JSON.stringify(INITIAL_PRODUCTS));
-      return INITIAL_PRODUCTS;
+  // GET: Obtener todos los productos desde MySQL
+  getProducts: async (): Promise<Product[]> => {
+    const respuesta = await fetch(API_PRODUCTOS_URL);
+    if (!respuesta.ok) {
+      throw new Error(`Error al obtener productos: ${respuesta.status}`);
     }
-    return JSON.parse(data);
+    const data = await respuesta.json();
+    return data.map(mapProductFromApi);
   },
 
-  // Obtener un producto por ID
-  getProductById: (id: number): Product | undefined => {
-    const products = productService.getProducts();
-    return products.find((p) => p.id === id);
+  // GET /{id}: Obtener un producto por ID
+  getProductById: async (id: number): Promise<Product | undefined> => {
+    const respuesta = await fetch(`${API_PRODUCTOS_URL}/${id}`);
+    if (respuesta.status === 404) return undefined;
+    if (!respuesta.ok) {
+      throw new Error(`Error al obtener producto ${id}: ${respuesta.status}`);
+    }
+    const data = await respuesta.json();
+    return mapProductFromApi(data);
   },
 
-  // Agregar un nuevo producto (para Panel Admin)
-  saveProduct: (product: Omit<Product, 'id'>): Product => {
-    const products = productService.getProducts();
-    const newProduct: Product = {
-      ...product,
-      id: Date.now()
-    };
-    products.push(newProduct);
-    localStorage.setItem(PRODUCTS_KEY, JSON.stringify(products));
-    return newProduct;
+  // POST: Crear un nuevo producto (Panel Admin)
+  saveProduct: async (product: Omit<Product, 'id'>): Promise<Product> => {
+    const respuesta = await fetch(API_PRODUCTOS_URL, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        nombre: product.nombre.trim(),
+        descripcion: product.descripcion || '',
+        categoria: product.categoria.trim(),
+        precio: Number(product.precio),
+        stock: 20,
+        imagenUrl: product.imagen.trim(),
+        activo: true,
+      }),
+    });
+
+    if (!respuesta.ok) {
+      throw new Error(`Error al guardar producto: ${respuesta.status}`);
+    }
+    const creado = await respuesta.json();
+    return mapProductFromApi(creado);
   },
 
-  // Actualizar un producto existente
-  updateProduct: (id: number, updatedData: Partial<Product>): void => {
-    const products = productService.getProducts();
-    const index = products.findIndex((p) => p.id === id);
-    if (index !== -1) {
-      products[index] = { ...products[index], ...updatedData };
-      localStorage.setItem(PRODUCTS_KEY, JSON.stringify(products));
+  // PUT /{id}: Actualizar un producto existente
+  updateProduct: async (id: number, updatedData: Partial<Product>): Promise<Product> => {
+    const respuesta = await fetch(`${API_PRODUCTOS_URL}/${id}`, {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        nombre: updatedData.nombre,
+        descripcion: updatedData.descripcion || '',
+        categoria: updatedData.categoria,
+        precio: Number(updatedData.precio),
+        stock: 20,
+        imagenUrl: updatedData.imagen,
+        activo: true,
+      }),
+    });
+
+    if (!respuesta.ok) {
+      throw new Error(`Error al actualizar producto: ${respuesta.status}`);
+    }
+    const actualizado = await respuesta.json();
+    return mapProductFromApi(actualizado);
+  },
+
+  // DELETE /{id}: Eliminar un producto
+  deleteProduct: async (id: number): Promise<void> => {
+    const respuesta = await fetch(`${API_PRODUCTOS_URL}/${id}`, {
+      method: 'DELETE',
+    });
+
+    if (!respuesta.ok) {
+      throw new Error(`Error al eliminar producto: ${respuesta.status}`);
     }
   },
-
-  // Eliminar un producto
-  deleteProduct: (id: number): void => {
-    const products = productService.getProducts();
-    const filtered = products.filter((p) => p.id !== id);
-    localStorage.setItem(PRODUCTS_KEY, JSON.stringify(filtered));
-  }
 };

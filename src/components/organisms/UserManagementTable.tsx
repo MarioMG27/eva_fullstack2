@@ -3,59 +3,76 @@ import type { User, UserRole } from '../../types';
 import { Button } from '../atoms/Button';
 import { FormField } from '../molecules/FormField';
 import { EtiquetaEstado } from '../atoms/EtiquetaEstado';
-import { INITIAL_USERS } from '../../services/initialData';
-
-const USERS_KEY = 'petshop_all_users';
+import { authService } from '../../services/authService';
 
 export const UserManagementTable: React.FC = () => {
   const [users, setUsers] = useState<User[]>([]);
+  const [cargando, setCargando] = useState(true);
+  const [guardando, setGuardando] = useState(false);
   const [showForm, setShowForm] = useState(false);
   const [nombre, setNombre] = useState('');
   const [email, setEmail] = useState('');
   const [rol, setRol] = useState<UserRole>('cliente');
 
-  useEffect(() => {
-    const saved = localStorage.getItem(USERS_KEY);
-    if (saved) {
-      setUsers(JSON.parse(saved));
-    } else {
-      localStorage.setItem(USERS_KEY, JSON.stringify(INITIAL_USERS));
-      setUsers(INITIAL_USERS);
+  const cargarUsuarios = async () => {
+    setCargando(true);
+    try {
+      const datos = await authService.getUsers();
+      setUsers(datos);
+    } catch (error) {
+      console.error('Error al cargar usuarios:', error);
+      alert('No se pudieron cargar los usuarios desde el microservicio usuarios (8081).');
+    } finally {
+      setCargando(false);
     }
+  };
+
+  useEffect(() => {
+    cargarUsuarios();
   }, []);
 
-  const guardarUsuarios = (actualizados: User[]) => {
-    setUsers(actualizados);
-    localStorage.setItem(USERS_KEY, JSON.stringify(actualizados));
-  };
-
-  const handleAddUser = (e: React.FormEvent) => {
+  const handleAddUser = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!nombre || !email) return;
+    if (!nombre.trim() || !email.trim() || guardando) return;
 
-    const nuevoUsuario: User = {
-      id: Date.now(),
-      nombre,
-      email,
-      rol,
-    };
+    setGuardando(true);
+    try {
+      const creado = await authService.createUser({
+        nombre,
+        email,
+        rol,
+      });
 
-    const actualizados = [...users, nuevoUsuario];
-    guardarUsuarios(actualizados);
-
-    setNombre('');
-    setEmail('');
-    setRol('cliente');
-    setShowForm(false);
+      setUsers((prev) => [...prev, creado]);
+      setNombre('');
+      setEmail('');
+      setRol('cliente');
+      setShowForm(false);
+    } catch (error) {
+      console.error('Error al crear usuario:', error);
+      alert('No se pudo registrar el usuario. Verifica que el correo no esté duplicado.');
+    } finally {
+      setGuardando(false);
+    }
   };
 
-  const handleDeleteUser = (id: number) => {
+  const handleDeleteUser = async (id: number) => {
     if (users.length <= 1) {
       alert('Debe existir al menos un usuario en el sistema.');
       return;
     }
-    const actualizados = users.filter((u) => u.id !== id);
-    guardarUsuarios(actualizados);
+
+    if (!window.confirm('¿Está seguro de eliminar este usuario de la base de datos?')) {
+      return;
+    }
+
+    try {
+      await authService.deleteUser(id);
+      setUsers((prev) => prev.filter((u) => u.id !== id));
+    } catch (error) {
+      console.error('Error al eliminar usuario:', error);
+      alert('No se pudo eliminar el usuario.');
+    }
   };
 
   const obtenerVarianteRol = (role: UserRole) => {
@@ -122,51 +139,55 @@ export const UserManagementTable: React.FC = () => {
               </select>
             </div>
             <div className="col-md-2 d-flex align-items-end mb-3">
-              <Button type="submit" variant="success" className="w-100">
-                Guardar Usuario
+              <Button type="submit" variant="success" className="w-100" disabled={guardando}>
+                {guardando ? 'Guardando...' : 'Guardar Usuario'}
               </Button>
             </div>
           </div>
         </form>
       )}
 
-      <div className="table-responsive">
-        <table className="table table-hover align-middle mb-0">
-          <thead className="table-dark">
-            <tr>
-              <th>ID</th>
-              <th>Nombre</th>
-              <th>Correo Electrónico</th>
-              <th>Rol Asignado</th>
-              <th className="text-end">Acción</th>
-            </tr>
-          </thead>
-          <tbody>
-            {users.map((u) => (
-              <tr key={u.id}>
-                <td>{u.id}</td>
-                <td className="fw-semibold">{u.nombre}</td>
-                <td>{u.email}</td>
-                <td>
-                  <EtiquetaEstado
-                    texto={u.rol.toUpperCase()}
-                    variante={obtenerVarianteRol(u.rol)}
-                  />
-                </td>
-                <td className="text-end">
-                  <Button
-                    variant="outline-danger"
-                    size="sm"
-                    onClick={() => u.id && handleDeleteUser(u.id)}
-                  >
-                    Eliminar
-                  </Button>
-                </td>
+      {cargando ? (
+        <div className="text-center py-4 text-muted">Cargando usuarios desde MySQL...</div>
+      ) : (
+        <div className="table-responsive">
+          <table className="table table-hover align-middle mb-0">
+            <thead className="table-dark">
+              <tr>
+                <th>ID</th>
+                <th>Nombre</th>
+                <th>Correo Electrónico</th>
+                <th>Rol Asignado</th>
+                <th className="text-end">Acción</th>
               </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
+            </thead>
+            <tbody>
+              {users.map((u) => (
+                <tr key={u.id}>
+                  <td>{u.id}</td>
+                  <td className="fw-semibold">{u.nombre}</td>
+                  <td>{u.email}</td>
+                  <td>
+                    <EtiquetaEstado
+                      texto={u.rol.toUpperCase()}
+                      variante={obtenerVarianteRol(u.rol)}
+                    />
+                  </td>
+                  <td className="text-end">
+                    <Button
+                      variant="outline-danger"
+                      size="sm"
+                      onClick={() => u.id && handleDeleteUser(u.id)}
+                    >
+                      Eliminar
+                    </Button>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
     </div>
   );
 };

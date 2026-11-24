@@ -1,11 +1,13 @@
 import React, { useState, useEffect } from 'react';
 import { EtiquetaEstado } from '../atoms/EtiquetaEstado';
 import { Button } from '../atoms/Button';
-import { FichaMascota } from './FichaMascota';
-import type { ClienteAdmin } from './TablaRecepcion';
+import { FichaMascota, type RegistroMascota } from './FichaMascota';
+import { mascotaService } from '../../services/mascotaService';
+import { authService } from '../../services/authService';
+import { historialService } from '../../services/historialService';
 
 interface PacienteConDueno {
-  mascota: any;
+  mascota: RegistroMascota;
   duenoNombre: string;
   duenoEmail: string;
   duenoTelefono: string;
@@ -20,41 +22,81 @@ export const BuscadorPacientes: React.FC<BuscadorPacientesProps> = ({
 }) => {
   const [busqueda, setBusqueda] = useState('');
   const [pacientes, setPacientes] = useState<PacienteConDueno[]>([]);
+  const [cargando, setCargando] = useState(true);
   const [pacienteSeleccionado, setPacienteSeleccionado] = useState<PacienteConDueno | null>(null);
 
-  useEffect(() => {
-    const saved = localStorage.getItem('petshop_admin_clientes');
-    if (saved) {
-      const clientes: ClienteAdmin[] = JSON.parse(saved);
-      const listaPacientes: PacienteConDueno[] = [];
+  const cargarPacientes = async () => {
+    setCargando(true);
+    try {
+      const [mascotasApi, usuariosApi] = await Promise.all([
+        mascotaService.obtenerTodas(),
+        authService.getUsers().catch(() => []),
+      ]);
 
-      clientes.forEach((cli) => {
-        cli.mascotas.forEach((masc) => {
-          listaPacientes.push({
-            mascota: masc,
-            duenoNombre: cli.nombre,
-            duenoEmail: cli.email,
-            duenoTelefono: cli.telefono,
-          });
-        });
+      const mapaUsuarios = new Map<number, { nombre: string; email: string }>();
+      usuariosApi.forEach((u) => {
+        if (u.id) {
+          mapaUsuarios.set(u.id, { nombre: u.nombre, email: u.email });
+        }
+      });
+
+      const listaPacientes: PacienteConDueno[] = mascotasApi.map((m) => {
+        const dueno = mapaUsuarios.get(m.usuarioId);
+        return {
+          mascota: {
+            id: m.id!,
+            nombre: m.nombre,
+            especie: m.especie,
+            raza: m.raza || 'Mestizo / No especificada',
+            edad: m.edad ? `${m.edad} años` : 'No registrada',
+            vacunas: [],
+          },
+          duenoNombre: dueno?.nombre || `Tutor #${m.usuarioId}`,
+          duenoEmail: dueno?.email || 'Sin correo registrado',
+          duenoTelefono: 'Registrado en sistema',
+        };
       });
 
       setPacientes(listaPacientes);
+    } catch (error) {
+      console.error('Error al cargar pacientes desde MySQL (8082):', error);
+    } finally {
+      setCargando(false);
     }
+  };
+
+  useEffect(() => {
+    cargarPacientes();
   }, []);
+
+  const handleAbrirFicha = async (item: PacienteConDueno) => {
+    try {
+      const vacunasApi = await historialService.obtenerVacunasPorMascota(item.mascota.id);
+      const vacunasFormateadas = vacunasApi.map((v) => ({
+        nombre: v.nombreVacuna,
+        fecha: v.fechaAplicacion,
+        estado: 'Al día' as const,
+      }));
+
+      setPacienteSeleccionado({
+        ...item,
+        mascota: {
+          ...item.mascota,
+          vacunas: vacunasFormateadas,
+        },
+      });
+    } catch {
+      setPacienteSeleccionado(item);
+    }
+  };
 
   const pacientesFiltrados = pacientes.filter((item) => {
     const termino = busqueda.toLowerCase();
-    const nombreMascota = item.mascota.nombre.toLowerCase();
-    const especie = item.mascota.especie.toLowerCase();
-    const raza = item.mascota.raza.toLowerCase();
-    const nombreDueno = item.duenoNombre.toLowerCase();
-
     return (
-      nombreMascota.includes(termino) ||
-      especie.includes(termino) ||
-      raza.includes(termino) ||
-      nombreDueno.includes(termino)
+      item.mascota.nombre.toLowerCase().includes(termino) ||
+      item.mascota.especie.toLowerCase().includes(termino) ||
+      item.mascota.raza.toLowerCase().includes(termino) ||
+      item.duenoNombre.toLowerCase().includes(termino)
     );
   });
 
@@ -90,64 +132,67 @@ export const BuscadorPacientes: React.FC<BuscadorPacientesProps> = ({
         </div>
       </div>
 
-      <div className="table-responsive mb-4">
-        <table className="table table-hover align-middle border shadow-sm">
-          <thead className="table-light">
-            <tr>
-              <th>Mascota / Paciente</th>
-              <th>Especie / Raza</th>
-              <th>Edad</th>
-              <th>Dueño / Tutor</th>
-              <th>Contacto Dueño</th>
-              <th className="text-end">Acciones</th>
-            </tr>
-          </thead>
-          <tbody>
-            {pacientesFiltrados.length === 0 ? (
+      {cargando ? (
+        <div className="text-center py-4 text-muted">Cargando pacientes desde MySQL...</div>
+      ) : (
+        <div className="table-responsive mb-4">
+          <table className="table table-hover align-middle border shadow-sm">
+            <thead className="table-light">
               <tr>
-                <td colSpan={6} className="text-center py-4 text-muted">
-                  No se encontraron mascotas o pacientes que coincidan con la búsqueda.
-                </td>
+                <th>Mascota / Paciente</th>
+                <th>Especie / Raza</th>
+                <th>Edad</th>
+                <th>Dueño / Tutor</th>
+                <th>Contacto Dueño</th>
+                <th className="text-end">Acciones</th>
               </tr>
-            ) : (
-              pacientesFiltrados.map((item) => (
-                <tr key={item.mascota.id}>
-                  <td>
-                    <strong className="fs-6">{item.mascota.nombre}</strong>
-                  </td>
-                  <td>
-                    <EtiquetaEstado
-                      texto={item.mascota.especie}
-                      variante={item.mascota.especie === 'Canino' ? 'primary' : 'info'}
-                      className="me-2"
-                    />
-                    <span className="small text-secondary">{item.mascota.raza}</span>
-                  </td>
-                  <td>{item.mascota.edad}</td>
-                  <td>
-                    <strong className="text-dark">{item.duenoNombre}</strong>
-                  </td>
-                  <td className="small text-muted">
-                    <div>{item.duenoEmail}</div>
-                    <div>{item.duenoTelefono}</div>
-                  </td>
-                  <td className="text-end">
-                    <Button
-                      variant="outline-primary"
-                      size="sm"
-                      onClick={() => setPacienteSeleccionado(item)}
-                    >
-                      📋 Ver Ficha Clínica
-                    </Button>
+            </thead>
+            <tbody>
+              {pacientesFiltrados.length === 0 ? (
+                <tr>
+                  <td colSpan={6} className="text-center py-4 text-muted">
+                    No se encontraron mascotas o pacientes que coincidan con la búsqueda.
                   </td>
                 </tr>
-              ))
-            )}
-          </tbody>
-        </table>
-      </div>
+              ) : (
+                pacientesFiltrados.map((item) => (
+                  <tr key={item.mascota.id}>
+                    <td>
+                      <strong className="fs-6">{item.mascota.nombre}</strong>
+                    </td>
+                    <td>
+                      <EtiquetaEstado
+                        texto={item.mascota.especie}
+                        variante={item.mascota.especie === 'Canino' ? 'primary' : 'info'}
+                        className="me-2"
+                      />
+                      <span className="small text-secondary">{item.mascota.raza}</span>
+                    </td>
+                    <td>{item.mascota.edad}</td>
+                    <td>
+                      <strong className="text-dark">{item.duenoNombre}</strong>
+                    </td>
+                    <td className="small text-muted">
+                      <div>{item.duenoEmail}</div>
+                      <div>{item.duenoTelefono}</div>
+                    </td>
+                    <td className="text-end">
+                      <Button
+                        variant="outline-primary"
+                        size="sm"
+                        onClick={() => handleAbrirFicha(item)}
+                      >
+                        📋 Ver Ficha Clínica
+                      </Button>
+                    </td>
+                  </tr>
+                ))
+              )}
+            </tbody>
+          </table>
+        </div>
+      )}
 
-      {/* Modal Ficha Médica */}
       {pacienteSeleccionado && (
         <div
           className="modal fade show d-block"

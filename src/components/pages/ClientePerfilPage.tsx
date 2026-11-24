@@ -1,48 +1,19 @@
 import React, { useState, useEffect } from 'react';
 import { useLocation } from 'react-router-dom';
 import { authService } from '../../services/authService';
+import { ordenService } from '../../services/ordenService';
+import { mascotaService } from '../../services/mascotaService';
+import { citaService } from '../../services/citaService';
 import { TablaHorasAgendadas, type Cita } from '../organisms/TablaHorasAgendadas';
 import { FichaMascota, type RegistroMascota } from '../organisms/FichaMascota';
 import { HistorialComprasTabla, type CompraHistorial } from '../organisms/HistorialComprasTabla';
 
-const DEFAULT_CITAS: Cita[] = [
-  { id: 101, servicio: 'Consulta Médica General', paciente: 'Max', fecha: '2026-10-30', hora: '10:00', estado: 'Pendiente' },
-  { id: 102, servicio: 'Vacunación y Desparasitación', paciente: 'Luna', fecha: '2026-11-05', hora: '15:30', estado: 'Pendiente' },
-];
-
-const DEFAULT_MASCOTAS: RegistroMascota[] = [
-  {
-    id: 1,
-    nombre: 'Max',
-    especie: 'Canino',
-    raza: 'Beagle',
-    edad: '3 años',
-    vacunas: [
-      { nombre: 'Óctuple Canina', fecha: '2026-03-10', estado: 'Al día' },
-      { nombre: 'Antirrábica', fecha: '2026-03-10', estado: 'Al día' },
-    ],
-  },
-  {
-    id: 2,
-    nombre: 'Luna',
-    especie: 'Felino',
-    raza: 'Siamés',
-    edad: '2 años',
-    vacunas: [
-      { nombre: 'Triple Felina', fecha: '2026-01-20', estado: 'Al día' },
-    ],
-  },
-];
-
-const DEFAULT_COMPRAS: CompraHistorial[] = [
-  {
-    id: 'ORD-8921',
-    fecha: '2026-10-20',
-    total: 28480,
-    items: ['Doguivit Adulto 60 Comprimidos x1', 'Engystol Gotas 30ml x1'],
-    estado: 'Entregado',
-  },
-];
+const normalizarEstadoCita = (estadoApi?: string): Cita['estado'] => {
+  const est = (estadoApi || 'pendiente').toLowerCase();
+  if (est === 'confirmada' || est === 'confirmado') return 'Confirmado';
+  if (est === 'cancelada' || est === 'cancelado') return 'Cancelado';
+  return 'Pendiente';
+};
 
 export const ClientePerfilPage: React.FC = () => {
   const location = useLocation();
@@ -50,78 +21,108 @@ export const ClientePerfilPage: React.FC = () => {
   const [citas, setCitas] = useState<Cita[]>([]);
   const [mascotas, setMascotas] = useState<RegistroMascota[]>([]);
   const [compras, setCompras] = useState<CompraHistorial[]>([]);
+  const [cargandoDatos, setCargandoDatos] = useState(true);
   const [tabActiva, setTabActiva] = useState<'horas' | 'mascotas' | 'compras'>('horas');
 
   useEffect(() => {
-    setUser(authService.getCurrentUser());
+    const currentUser = authService.getCurrentUser();
+    setUser(currentUser);
 
-    // Cargar Citas
-    const savedCitas = localStorage.getItem('petshop_user_appointments');
-    if (savedCitas) {
-      try {
-        setCitas(JSON.parse(savedCitas));
-      } catch (e) {
-        setCitas(DEFAULT_CITAS);
+    const cargarDatosPerfil = async () => {
+      if (!currentUser?.id) {
+        setCitas([]);
+        setMascotas([]);
+        setCompras([]);
+        setCargandoDatos(false);
+        return;
       }
-    } else {
-      localStorage.setItem('petshop_user_appointments', JSON.stringify(DEFAULT_CITAS));
-      setCitas(DEFAULT_CITAS);
-    }
 
-    // Cargar Mascotas
-    const savedMascotas = localStorage.getItem('petshop_user_pets');
-    if (savedMascotas) {
+      setCargandoDatos(true);
       try {
-        setMascotas(JSON.parse(savedMascotas));
-      } catch (e) {
-        setMascotas(DEFAULT_MASCOTAS);
-      }
-    } else {
-      localStorage.setItem('petshop_user_pets', JSON.stringify(DEFAULT_MASCOTAS));
-      setMascotas(DEFAULT_MASCOTAS);
-    }
+        const [mascotasApi, citasApi, ordenesApi] = await Promise.all([
+          mascotaService.obtenerPorUsuario(currentUser.id).catch(() => []),
+          citaService.obtenerPorUsuario(currentUser.id).catch(() => []),
+          ordenService.obtenerOrdenesPorUsuario(currentUser.id).catch(() => []),
+        ]);
 
-    // Cargar Compras / Órdenes
-    const savedOrders = localStorage.getItem('petshop_user_orders');
-    if (savedOrders) {
-      try {
-        const ordenesParsed = JSON.parse(savedOrders);
-        const comprasDeOrdenes: CompraHistorial[] = ordenesParsed.map((ord: any) => ({
-          id: `ORD-${ord.id.toString().slice(-4)}`,
-          fecha: ord.fecha,
-          total: ord.total,
-          items: ord.items.map((i: any) => `${i.product.nombre} x${i.cantidad}`),
-          estado: 'Procesado',
+        // Mapa de ID -> Nombre de mascota para mostrar en las citas
+        const mapaMascotas = new Map<number, string>();
+        mascotasApi.forEach((m) => {
+          if (m.id) mapaMascotas.set(m.id, m.nombre);
+        });
+
+        // 1. Mapear Mascotas reales (8082)
+        const mascotasMapeadas: RegistroMascota[] = mascotasApi.map((m) => ({
+          id: m.id!,
+          nombre: m.nombre,
+          especie: m.especie,
+          raza: m.raza || 'Mestizo / No especificada',
+          edad: m.edad ? `${m.edad} años` : 'No registrada',
+          vacunas: [
+            { nombre: 'Control Preventivo / Vacunación', fecha: 'Al día', estado: 'Al día' },
+          ],
         }));
-        setCompras([...comprasDeOrdenes, ...DEFAULT_COMPRAS]);
-      } catch (e) {
-        setCompras(DEFAULT_COMPRAS);
-      }
-    } else {
-      setCompras(DEFAULT_COMPRAS);
-    }
+        setMascotas(mascotasMapeadas);
 
-    // Pestaña inicial según la navegación
+        // 2. Mapear Citas reales (8083)
+        const citasMapeadas: Cita[] = citasApi.map((c) => ({
+          id: c.id!,
+          servicio: c.motivo,
+          paciente: mapaMascotas.get(c.mascotaId) || `Mascota #${c.mascotaId}`,
+          fecha: c.fecha,
+          hora: c.hora ? c.hora.slice(0, 5) : '09:00',
+          estado: normalizarEstadoCita(c.estado),
+        }));
+        setCitas(citasMapeadas);
+
+        // 3. Mapear Órdenes reales (8086)
+        const comprasMapeadas: CompraHistorial[] = ordenesApi.map((ord) => ({
+          id: `ORD-${ord.id}`,
+          fecha: ord.fechaOrden
+            ? new Date(ord.fechaOrden).toLocaleDateString('es-CL')
+            : new Date().toLocaleDateString('es-CL'),
+          total: ord.total,
+          items: (ord.detalles || []).map((d) => `${d.nombreProducto} x${d.cantidad}`),
+          estado: ord.estado?.toLowerCase() === 'entregada' ? 'Entregado' : 'Procesado',
+        }));
+        setCompras(comprasMapeadas);
+      } catch (error) {
+        console.error('Error al cargar datos del perfil desde los microservicios:', error);
+      } finally {
+        setCargandoDatos(false);
+      }
+    };
+
+    cargarDatosPerfil();
+
     const targetTab = (location.state as any)?.tab;
     if (targetTab === 'compras' || targetTab === 'mascotas' || targetTab === 'horas') {
       setTabActiva(targetTab);
     }
   }, [location]);
 
-  const handleCancelarCita = (id: number) => {
-    const actualizadas = citas.map((c) =>
-      c.id === id ? { ...c, estado: 'Cancelado' as const } : c
-    );
-    setCitas(actualizadas);
-    localStorage.setItem('petshop_user_appointments', JSON.stringify(actualizadas));
+  const handleCancelarCita = async (id: number) => {
+    try {
+      await citaService.actualizarEstado(id, 'cancelada');
+      setCitas((prev) =>
+        prev.map((c) => (c.id === id ? { ...c, estado: 'Cancelado' } : c))
+      );
+    } catch (error) {
+      console.error('Error al cancelar cita:', error);
+      alert('No se pudo cancelar la cita en el servidor.');
+    }
   };
 
-  const handleConfirmarCita = (id: number) => {
-    const actualizadas = citas.map((c) =>
-      c.id === id ? { ...c, estado: 'Confirmado' as const } : c
-    );
-    setCitas(actualizadas);
-    localStorage.setItem('petshop_user_appointments', JSON.stringify(actualizadas));
+  const handleConfirmarCita = async (id: number) => {
+    try {
+      await citaService.actualizarEstado(id, 'confirmada');
+      setCitas((prev) =>
+        prev.map((c) => (c.id === id ? { ...c, estado: 'Confirmado' } : c))
+      );
+    } catch (error) {
+      console.error('Error al confirmar cita:', error);
+      alert('No se pudo confirmar la cita en el servidor.');
+    }
   };
 
   return (
@@ -166,32 +167,46 @@ export const ClientePerfilPage: React.FC = () => {
       </ul>
 
       {/* Contenido según la Pestaña Activa */}
-      {tabActiva === 'horas' && (
-        <div className="card shadow-sm border-0 p-4">
-          <h4 className="fw-bold mb-3">Mis Citas Médicas</h4>
-          <TablaHorasAgendadas
-            citas={citas}
-            onCancelarCita={handleCancelarCita}
-            onConfirmarCita={handleConfirmarCita}
-          />
+      {cargandoDatos ? (
+        <div className="text-center py-5 text-muted">
+          Sincronizando tus citas, mascotas y compras desde MySQL...
         </div>
-      )}
-
-      {tabActiva === 'mascotas' && (
-        <div className="row row-cols-1 row-cols-md-2 g-4">
-          {mascotas.map((mascota) => (
-            <div key={mascota.id} className="col">
-              <FichaMascota mascota={mascota} />
+      ) : (
+        <>
+          {tabActiva === 'horas' && (
+            <div className="card shadow-sm border-0 p-4">
+              <h4 className="fw-bold mb-3">Mis Citas Médicas</h4>
+              <TablaHorasAgendadas
+                citas={citas}
+                onCancelarCita={handleCancelarCita}
+                onConfirmarCita={handleConfirmarCita}
+              />
             </div>
-          ))}
-        </div>
-      )}
+          )}
 
-      {tabActiva === 'compras' && (
-        <div className="card shadow-sm border-0 p-4">
-          <h4 className="fw-bold mb-3">Historial de Compras de Productos</h4>
-          <HistorialComprasTabla compras={compras} />
-        </div>
+          {tabActiva === 'mascotas' && (
+            mascotas.length === 0 ? (
+              <div className="alert alert-info text-center py-4">
+                Aún no tienes mascotas registradas. Al agendar tu primera hora médica se creará su ficha automáticamente.
+              </div>
+            ) : (
+              <div className="row row-cols-1 row-cols-md-2 g-4">
+                {mascotas.map((mascota) => (
+                  <div key={mascota.id} className="col">
+                    <FichaMascota mascota={mascota} />
+                  </div>
+                ))}
+              </div>
+            )
+          )}
+
+          {tabActiva === 'compras' && (
+            <div className="card shadow-sm border-0 p-4">
+              <h4 className="fw-bold mb-3">Historial de Compras de Productos</h4>
+              <HistorialComprasTabla compras={compras} />
+            </div>
+          )}
+        </>
       )}
     </div>
   );

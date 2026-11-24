@@ -3,6 +3,8 @@ import { useNavigate } from 'react-router-dom';
 import { Button } from '../atoms/Button';
 import { FormField } from '../molecules/FormField';
 import { authService } from '../../services/authService';
+import { mascotaService, type MascotaApi } from '../../services/mascotaService';
+import { citaService } from '../../services/citaService';
 
 export interface ServiceItem {
   id: number;
@@ -21,21 +23,43 @@ export const ModuloAgendamiento: React.FC<ModuloAgendamientoProps> = ({ service,
   const navigate = useNavigate();
   const user = authService.getCurrentUser();
 
+  const [mascotasUsuario, setMascotasUsuario] = useState<MascotaApi[]>([]);
+  const [mascotaSeleccionadaId, setMascotaSeleccionadaId] = useState<string>('nueva');
   const [nombreMascota, setNombreMascota] = useState('');
+  const [especieMascota, setEspecieMascota] = useState('Canino');
   const [dueno, setDueno] = useState('');
   const [fecha, setFecha] = useState('');
-  const [hora, setHora] = useState('08:00');
+  const [hora, setHora] = useState('09:00');
+  const [enviando, setEnviando] = useState(false);
   const [confirmationMessage, setConfirmationMessage] = useState<string | null>(null);
 
   useEffect(() => {
     if (service) {
       setNombreMascota('');
+      setEspecieMascota('Canino');
       setDueno(user ? user.nombre : '');
       setFecha('');
-      setHora('08:00');
+      setHora('09:00');
       setConfirmationMessage(null);
+
+      if (user?.id) {
+        mascotaService
+          .obtenerPorUsuario(user.id)
+          .then((lista) => {
+            setMascotasUsuario(lista);
+            if (lista.length > 0 && lista[0].id) {
+              setMascotaSeleccionadaId(String(lista[0].id));
+            } else {
+              setMascotaSeleccionadaId('nueva');
+            }
+          })
+          .catch(() => {
+            setMascotasUsuario([]);
+            setMascotaSeleccionadaId('nueva');
+          });
+      }
     }
-  }, [service, user]);
+  }, [service, user?.id, user?.nombre]);
 
   if (!service) return null;
 
@@ -46,8 +70,8 @@ export const ModuloAgendamiento: React.FC<ModuloAgendamientoProps> = ({ service,
       if ('showPicker' in e.currentTarget) {
         e.currentTarget.showPicker();
       }
-    } catch (err) {
-      console.log('El selector de fecha nativo se abre normalmente', err);
+    } catch {
+      // El selector nativo se abre normalmente
     }
   };
 
@@ -61,47 +85,62 @@ export const ModuloAgendamiento: React.FC<ModuloAgendamientoProps> = ({ service,
 
   const handleIrALogin = () => {
     onClose();
-    // Redirigir enviando en el state el servicio que se deseaba agendar
     navigate('/login', { state: { pendingService: service } });
   };
 
-  const handleSubmitBooking = (e: React.FormEvent) => {
+  const handleSubmitBooking = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!user) return;
-    if (!nombreMascota || !fecha) return;
+    if (!user?.id || !fecha || enviando) return;
 
-    const nombreDuenoFinal = dueno || user.nombre;
+    setEnviando(true);
+    try {
+      let mascotaIdFinal: number;
+      let nombrePacienteFinal: string;
 
-    const nuevaCita = {
-      id: Date.now(),
-      servicio: service.titulo,
-      paciente: nombreMascota,
-      dueno: nombreDuenoFinal,
-      fecha,
-      hora,
-      estado: 'Pendiente',
-    };
-
-    const savedCitas = localStorage.getItem('petshop_user_appointments');
-    let citasActuales = [];
-    if (savedCitas) {
-      try {
-        citasActuales = JSON.parse(savedCitas);
-      } catch (e) {
-        citasActuales = [];
+      if (mascotaSeleccionadaId !== 'nueva') {
+        mascotaIdFinal = Number(mascotaSeleccionadaId);
+        const encontrada = mascotasUsuario.find((m) => m.id === mascotaIdFinal);
+        nombrePacienteFinal = encontrada?.nombre || 'Mascota';
+      } else {
+        if (!nombreMascota.trim()) {
+          alert('Por favor ingresa el nombre de tu mascota.');
+          setEnviando(false);
+          return;
+        }
+        // Registrar la mascota en el microservicio mascotas (8082) para obtener su ID real
+        const mascotaCreada = await mascotaService.registrarMascota({
+          nombre: nombreMascota.trim(),
+          especie: especieMascota,
+          usuarioId: user.id,
+        });
+        mascotaIdFinal = mascotaCreada.id!;
+        nombrePacienteFinal = mascotaCreada.nombre;
       }
+
+      // Agendar la cita en el microservicio citas (8083)
+      await citaService.agendarCita({
+        usuarioId: user.id,
+        mascotaId: mascotaIdFinal,
+        fecha,
+        hora,
+        motivo: service.titulo,
+        estado: 'pendiente',
+        notas: `Tutor: ${dueno || user.nombre}`,
+      });
+
+      setConfirmationMessage(
+        `¡Cita agendada con éxito para ${nombrePacienteFinal} (${service.titulo}) el ${fecha} a las ${hora} hrs!`
+      );
+
+      setTimeout(() => {
+        handleCloseModal();
+      }, 2500);
+    } catch (error) {
+      console.error('Error al agendar cita:', error);
+      alert('No se pudo agendar la cita. Verifica que los microservicios mascotas (8082) y citas (8083) estén activos.');
+    } finally {
+      setEnviando(false);
     }
-
-    const actualizadas = [nuevaCita, ...citasActuales];
-    localStorage.setItem('petshop_user_appointments', JSON.stringify(actualizadas));
-
-    setConfirmationMessage(
-      `¡Cita agendada con éxito para ${nombreMascota} (${service.titulo}) el ${fecha} a las ${hora} hrs!`
-    );
-
-    setTimeout(() => {
-      handleCloseModal();
-    }, 2500);
   };
 
   return (
@@ -147,14 +186,51 @@ export const ModuloAgendamiento: React.FC<ModuloAgendamientoProps> = ({ service,
               </div>
             ) : (
               <form onSubmit={handleSubmitBooking}>
-                <FormField
-                  label="Nombre de la Mascota / Paciente"
-                  type="text"
-                  placeholder="Ej: Max, Luna..."
-                  value={nombreMascota}
-                  onChange={(e) => setNombreMascota(e.target.value)}
-                  required
-                />
+                {mascotasUsuario.length > 0 && (
+                  <div className="mb-3">
+                    <label className="form-label fw-bold">Seleccionar Mascota</label>
+                    <select
+                      className="form-select"
+                      value={mascotaSeleccionadaId}
+                      onChange={(e) => setMascotaSeleccionadaId(e.target.value)}
+                    >
+                      {mascotasUsuario.map((m) => (
+                        <option key={m.id} value={m.id}>
+                          🐾 {m.nombre} ({m.especie})
+                        </option>
+                      ))}
+                      <option value="nueva">➕ Registrar otra mascota...</option>
+                    </select>
+                  </div>
+                )}
+
+                {mascotaSeleccionadaId === 'nueva' && (
+                  <div className="row g-2">
+                    <div className="col-7">
+                      <FormField
+                        label="Nombre de la Mascota"
+                        type="text"
+                        placeholder="Ej: Max, Luna..."
+                        value={nombreMascota}
+                        onChange={(e) => setNombreMascota(e.target.value)}
+                        required
+                      />
+                    </div>
+                    <div className="col-5 mb-3">
+                      <label className="form-label fw-bold">Especie</label>
+                      <select
+                        className="form-select"
+                        value={especieMascota}
+                        onChange={(e) => setEspecieMascota(e.target.value)}
+                      >
+                        <option value="Canino">Canino</option>
+                        <option value="Felino">Felino</option>
+                        <option value="Exótico">Exótico</option>
+                      </select>
+                    </div>
+                  </div>
+                )}
+
                 <FormField
                   label="Nombre del Dueño / Tutor (Vinculado)"
                   type="text"
@@ -163,6 +239,7 @@ export const ModuloAgendamiento: React.FC<ModuloAgendamientoProps> = ({ service,
                   onChange={(e) => setDueno(e.target.value)}
                   required
                 />
+
                 <div className="row g-2 mb-3">
                   <div className="col-6">
                     <label className="form-label fw-bold">Fecha de la Cita</label>
@@ -177,7 +254,7 @@ export const ModuloAgendamiento: React.FC<ModuloAgendamientoProps> = ({ service,
                       required
                     />
                     <span className="text-muted small" style={{ fontSize: '0.75rem' }}>
-                      * Fechas desde hoy en adelante
+                      Fechas desde hoy en adelante
                     </span>
                   </div>
                   <div className="col-6">
@@ -221,8 +298,8 @@ export const ModuloAgendamiento: React.FC<ModuloAgendamientoProps> = ({ service,
                   <Button variant="secondary" onClick={handleCloseModal}>
                     Cancelar
                   </Button>
-                  <Button type="submit" variant="success">
-                    Confirmar Reserva
+                  <Button type="submit" variant="success" disabled={enviando}>
+                    {enviando ? 'Agendando...' : 'Confirmar Reserva'}
                   </Button>
                 </div>
               </form>

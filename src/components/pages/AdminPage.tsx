@@ -7,27 +7,56 @@ import type { Product } from '../../types';
 export const AdminPage: React.FC = () => {
   const [pestaña, setPestaña] = useState<'usuarios' | 'productos'>('usuarios');
   const [productos, setProductos] = useState<Product[]>([]);
+  const [cargandoProductos, setCargandoProductos] = useState(true);
+
+  const cargarProductos = async () => {
+    setCargandoProductos(true);
+    try {
+      const datos = await productService.getProducts();
+      setProductos(datos);
+    } catch (error) {
+      console.error('Error al cargar catálogo:', error);
+      alert('No se pudieron cargar los productos desde el microservicio catalogo (8085).');
+    } finally {
+      setCargandoProductos(false);
+    }
+  };
 
   useEffect(() => {
-    setProductos(productService.getProducts());
+    cargarProductos();
   }, []);
 
-  const handleAddProduct = (newProduct: Product) => {
-    const created = productService.saveProduct(newProduct);
-    setProductos((prev) => [...prev, created]);
+  const handleAddProduct = async (newProduct: Omit<Product, 'id'> | Product) => {
+    try {
+      const created = await productService.saveProduct(newProduct);
+      setProductos((prev) => [...prev, created]);
+    } catch (error) {
+      console.error('Error al crear producto:', error);
+      alert('No se pudo guardar el producto en la base de datos.');
+    }
   };
 
-  const handleUpdateProduct = (updatedProduct: Product) => {
-    productService.updateProduct(updatedProduct.id, updatedProduct);
-    setProductos((prev) =>
-      prev.map((p) => (p.id === updatedProduct.id ? updatedProduct : p))
-    );
+  const handleUpdateProduct = async (updatedProduct: Product) => {
+    try {
+      const actualizado = await productService.updateProduct(updatedProduct.id, updatedProduct);
+      setProductos((prev) =>
+        prev.map((p) => (p.id === updatedProduct.id ? actualizado : p))
+      );
+    } catch (error) {
+      console.error('Error al actualizar producto:', error);
+      alert('No se pudo actualizar el producto.');
+    }
   };
 
-  const handleDeleteProduct = (id: number) => {
+  const handleDeleteProduct = async (id: number) => {
     if (window.confirm('¿Está seguro de eliminar este producto del catálogo?')) {
-      productService.deleteProduct(id);
-      setProductos((prev) => prev.filter((p) => p.id !== id));
+      try {
+        await productService.deleteProduct(id);
+        setProductos((prev) => prev.filter((p) => p.id !== id));
+      } catch (error) {
+        console.error('Error al eliminar producto:', error);
+        alert('No se pudo eliminar el producto.');
+      }
     }
   };
 
@@ -67,12 +96,16 @@ export const AdminPage: React.FC = () => {
 
       {/* SECCIÓN 2: GESTIÓN DE PRODUCTOS */}
       {pestaña === 'productos' && (
-        <ProductManagementTable
-          products={productos}
-          onAddProduct={handleAddProduct}
-          onUpdateProduct={handleUpdateProduct}
-          onDeleteProduct={handleDeleteProduct}
-        />
+        cargandoProductos ? (
+          <div className="text-center py-4 text-muted">Cargando productos del catálogo...</div>
+        ) : (
+          <ProductManagementTable
+            products={productos}
+            onAddProduct={handleAddProduct}
+            onUpdateProduct={handleUpdateProduct}
+            onDeleteProduct={handleDeleteProduct}
+          />
+        )
       )}
     </div>
   );
