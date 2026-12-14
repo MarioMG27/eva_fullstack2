@@ -12,9 +12,9 @@ interface PublicLayoutProps {
 
 export const PublicLayout: React.FC<PublicLayoutProps> = ({ cartCount, user, onLogout }) => {
   return (
-    <div className="d-flex flex-column min-vh-100">
+    <div className="d-flex flex-column min-vh-100 w-100">
       <Navbar cartCount={cartCount} user={user} onLogout={onLogout} />
-      <main className="flex-grow-1 container py-4">
+      <main className="flex-grow-1 w-100 container-fluid px-3 px-sm-4 px-lg-5 py-4">
         <Outlet />
       </main>
       <Footer />

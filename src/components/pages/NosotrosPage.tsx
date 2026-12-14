@@ -27,7 +27,7 @@ export const NosotrosPage: React.FC = () => {
             src="/img/logo.jpg"
             alt="Nosotros PetShop"
             className="img-fluid rounded shadow-sm"
-            style={{ maxHeight: '280px', objectFit: 'cover' }}
+            style={{ maxHeight: '220px', maxWidth:'220px', objectFit: 'contain' }}
           />
         </div>
       </div>

@@ -27,35 +27,35 @@ export const ContactoPage: React.FC = () => {
                 <li className="d-flex align-items-start gap-3">
                   <span className="fs-4">📍</span>
                   <div>
-                    <strong className="d-block text-light">Dirección Principal:</strong>
-                    <span className="text-muted small">Av. Principal #1234, Santiago, Chile</span>
+                    <strong className="d-block text-white">Dirección Principal:</strong>
+                    <span className="text-light opacity-75 small">Av. Principal #1234, Santiago, Chile</span>
                   </div>
                 </li>
                 <li className="d-flex align-items-start gap-3">
                   <span className="fs-4">📞</span>
                   <div>
-                    <strong className="d-block text-light">Teléfonos de Contacto:</strong>
-                    <span className="text-muted small">+56 9 1234 5678 / +56 2 2987 6543</span>
+                    <strong className="d-block text-white">Teléfonos de Contacto:</strong>
+                    <span className="text-light opacity-75 small">+56 9 1234 5678 / +56 2 2987 6543</span>
                   </div>
                 </li>
                 <li className="d-flex align-items-start gap-3">
                   <span className="fs-4">✉️</span>
                   <div>
-                    <strong className="d-block text-light">Correo Electrónico:</strong>
-                    <span className="text-muted small">contacto@veterinaria.cl</span>
+                    <strong className="d-block text-white">Correo Electrónico:</strong>
+                    <span className="text-light opacity-75 small">contacto@veterinaria.cl</span>
                   </div>
                 </li>
                 <li className="d-flex align-items-start gap-3">
                   <span className="fs-4">⏰</span>
                   <div>
-                    <strong className="d-block text-light">Horario de Atención:</strong>
-                    <span className="text-muted small">Lunes a Sábado: 08:00 - 21:00 hrs</span>
+                    <strong className="d-block text-white">Horario de Atención:</strong>
+                    <span className="text-light opacity-75 small">Lunes a Sábado: 08:00 - 21:00 hrs</span>
                   </div>
                 </li>
               </ul>
             </div>
 
-            <div className="bg-secondary p-3 rounded text-center small text-light">
+            <div className="bg-secondary p-3 rounded text-center small text-white">
               🚨 <strong>Urgencias Médicas:</strong> Atención disponible con turno clínico según agenda telefónica.
             </div>
           </div>
