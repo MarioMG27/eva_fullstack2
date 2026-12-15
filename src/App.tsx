@@ -8,6 +8,7 @@ import { PublicLayout } from './components/templates/PublicLayout';
 import { ProtectedRoute } from './components/atoms/ProtectedRoute';
 
 // Vistas / Páginas
+import { ProductDetailPage } from './components/pages/ProductDetailPage';
 import { HomePage } from './components/pages/HomePage';
 import { StorePage } from './components/pages/StorePage';
 import { ServicesPage } from './components/pages/ServicesPage';
@@ -112,6 +113,10 @@ export const App: React.FC = () => {
                 onRemoveItem={handleRemoveItem}
               />
             }
+          />
+          <Route
+            path="/tienda/:id"
+            element={<ProductDetailPage onAddToCart={handleAddToCart} />}
           />
           <Route path="servicios" element={<ServicesPage />} />
           <Route path="nosotros" element={<NosotrosPage />} />
