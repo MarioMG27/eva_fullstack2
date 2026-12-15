@@ -4,7 +4,6 @@ import type { CartItem } from '../../types';
 import { CartRowItem } from '../molecules/CartRowItem';
 import { Button } from '../atoms/Button';
 import { authService } from '../../services/authService';
-import { ordenService } from '../../services/ordenService';
 
 interface CartPageProps {
   cart: CartItem[];
@@ -20,11 +19,9 @@ export const CartPage: React.FC<CartPageProps> = ({
   onClearCart,
 }) => {
   const navigate = useNavigate();
-  const [checkoutSuccess, setCheckoutSuccess] = useState(false);
-  const [ordenCreadaId, setOrdenCreadaId] = useState<number | undefined>();
   const [metodoPago, setMetodoPago] = useState('Tarjeta de Débito / Crédito');
   const [direccionEnvio, setDireccionEnvio] = useState('Retiro en clínica veterinaria');
-  const [procesando, setProcesando] = useState(false);
+  const [errorDireccion, setErrorDireccion] = useState('');
 
   const user = authService.getCurrentUser();
 
@@ -33,59 +30,27 @@ export const CartPage: React.FC<CartPageProps> = ({
     0
   );
 
-  const handleCheckout = async () => {
+  const handleIrAPagar = () => {
     if (!user) {
       navigate('/login', { state: { fromCart: true } });
       return;
     }
 
-    if (!user.id) {
-      alert('Tu sesión no tiene un ID de usuario válido. Cierra sesión y vuelve a ingresar.');
+    if (!direccionEnvio.trim()) {
+      setErrorDireccion('Por favor indica la dirección o modalidad de entrega.');
       return;
     }
 
-    setProcesando(true);
-    try {
-      const ordenCreada = await ordenService.crearOrden({
-        usuarioId: user.id,
+    // Redirige a la pasarela de pago simulada SIN crear aún la orden en MySQL
+    navigate('/pago', {
+      state: {
+        cart,
         total,
         metodoPago,
-        direccionEnvio,
-        items: cart,
-      });
-
-      setOrdenCreadaId(ordenCreada.id);
-      setCheckoutSuccess(true);
-      onClearCart();
-    } catch (error) {
-      console.error('Error al procesar la compra:', error);
-      alert('No se pudo registrar la orden. Verifica que el microservicio ordenes (8086) esté activo.');
-    } finally {
-      setProcesando(false);
-    }
+        direccionEnvio: direccionEnvio.trim(),
+      },
+    });
   };
-
-  if (checkoutSuccess) {
-    return (
-      <div className="text-center py-5 my-4">
-        <div className="display-1 text-success mb-3">🎉</div>
-        <h2 className="fw-bold text-success mb-2">
-          ¡Compra Realizada con Éxito! {ordenCreadaId ? `(Orden #${ordenCreadaId})` : ''}
-        </h2>
-        <p className="text-muted mb-4">
-          Gracias por tu pedido, <strong>{user?.nombre}</strong>. Hemos registrado tu compra en la base de datos ({user?.email}).
-        </p>
-        <div className="d-flex justify-content-center gap-3">
-          <Button variant="primary" onClick={() => navigate('/tienda')}>
-            Volver a la Tienda
-          </Button>
-          <Button variant="success" onClick={() => navigate('/perfil', { state: { tab: 'compras' } })}>
-            Ver Mi Historial
-          </Button>
-        </div>
-      </div>
-    );
-  }
 
   if (cart.length === 0) {
     return (
@@ -176,10 +141,18 @@ export const CartPage: React.FC<CartPageProps> = ({
                   <label className="form-label small fw-bold">Dirección / Modalidad de Entrega</label>
                   <input
                     type="text"
-                    className="form-control form-control-sm"
+                    className={`form-control form-control-sm ${errorDireccion ? 'is-invalid border-danger' : ''}`}
                     value={direccionEnvio}
-                    onChange={(e) => setDireccionEnvio(e.target.value)}
+                    onChange={(e) => {
+                      setDireccionEnvio(e.target.value);
+                      if (errorDireccion) setErrorDireccion('');
+                    }}
                   />
+                  {errorDireccion && (
+                    <div className="text-danger small fw-semibold mt-1">
+                      ⚠️ {errorDireccion}
+                    </div>
+                  )}
                 </div>
               </>
             )}
@@ -206,14 +179,9 @@ export const CartPage: React.FC<CartPageProps> = ({
             <Button
               variant="success"
               className="w-100 py-2 fs-6 fw-bold"
-              onClick={handleCheckout}
-              disabled={procesando}
+              onClick={handleIrAPagar}
             >
-              {procesando
-                ? 'Procesando Pedido...'
-                : user
-                ? 'Finalizar Compra'
-                : 'Iniciar Sesión para Pagar'}
+              {user ? 'Finalizar Compra' : 'Iniciar Sesión para Pagar'}
             </Button>
 
             <Link

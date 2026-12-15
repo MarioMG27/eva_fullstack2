@@ -1,4 +1,5 @@
-import { defineConfig } from 'vite';
+/// <reference types="vitest" />
+import { defineConfig } from 'vitest/config';
 import react from '@vitejs/plugin-react';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -31,7 +32,7 @@ export default defineConfig({
                 .replace(/[\u0300-\u036f]/g, '')
                 .replace(/[^a-zA-Z0-9._-]/g, '_');
 
-              const targetDir = path.resolve(__dirname, 'public/img/productos');
+              const targetDir = path.resolve(import.meta.dirname, 'public/img/productos');
               if (!fs.existsSync(targetDir)) {
                 fs.mkdirSync(targetDir, { recursive: true });
               }
@@ -59,4 +60,9 @@ export default defineConfig({
       },
     },
   ],
+  test: {
+    globals: true,
+    environment: 'jsdom',
+    setupFiles: './src/tests/setup.ts',
+  },
 });

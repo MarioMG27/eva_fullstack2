@@ -11,18 +11,30 @@ export const LoginForm: React.FC<LoginFormProps> = ({ onLoginSubmit }) => {
   const [error, setError] = useState('');
   const [cargando, setCargando] = useState(false);
 
+  const validarEmail = (valor: string): string => {
+    if (!valor.trim()) {
+      return 'El correo electrónico es obligatorio.';
+    }
+    const regexEmail = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+    if (!regexEmail.test(valor.trim())) {
+      return 'Ingresa un formato de correo válido (ej: usuario@veterinaria.cl).';
+    }
+    return '';
+  };
+
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    setError('');
 
-    if (!email.trim()) {
-      setError('Por favor ingresa un correo electrónico.');
+    const mensajeError = validarEmail(email);
+    if (mensajeError) {
+      setError(mensajeError);
       return;
     }
 
+    setError('');
     setCargando(true);
     try {
-      const success = await onLoginSubmit(email);
+      const success = await onLoginSubmit(email.trim());
       if (!success) {
         setError('Correo no encontrado en la base de datos. Asegúrate de haber creado los usuarios de prueba.');
       }
@@ -43,13 +55,17 @@ export const LoginForm: React.FC<LoginFormProps> = ({ onLoginSubmit }) => {
         Ingresa tus credenciales para acceder a tu cuenta
       </p>
 
-      <form onSubmit={handleSubmit}>
+      {/* noValidate evita la burbuja HTML5 del navegador */}
+      <form onSubmit={handleSubmit} noValidate>
         <FormField
           label="Correo Electrónico"
           type="email"
           placeholder="ejemplo@veterinaria.cl"
           value={email}
-          onChange={(e) => setEmail(e.target.value)}
+          onChange={(e) => {
+            setEmail(e.target.value);
+            if (error) setError('');
+          }}
           error={error}
         />
 
@@ -76,7 +92,7 @@ export const LoginForm: React.FC<LoginFormProps> = ({ onLoginSubmit }) => {
           >
             🔑 <strong>Admin:</strong> admin@veterinaria.cl
           </button>
-          
+
           <button
             type="button"
             className="btn btn-outline-info btn-sm text-start text-dark"

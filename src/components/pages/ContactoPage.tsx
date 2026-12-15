@@ -3,60 +3,66 @@ import { FormularioContacto } from '../organisms/FormularioContacto';
 
 export const ContactoPage: React.FC = () => {
   return (
-    <div className="py-4">
+    <div className="container py-4">
       <div className="text-center mb-5">
-        <h2 className="fw-bold text-primary display-6">Contáctanos</h2>
-        <p className="text-muted lead mx-auto" style={{ maxWidth: '650px' }}>
-          ¿Tienes dudas sobre nuestros servicios, fármacos o agendamientos? Escríbenos y nuestro equipo te responderá a la brevedad.
+        <h1 className="fw-bold text-primary">Contáctanos</h1>
+        <p className="text-muted fs-5 mb-0">
+          ¿Tienes dudas sobre nuestros servicios, fármacos o agendamientos?
+          <br />
+          Escríbenos y nuestro equipo te responderá a la brevedad.
         </p>
       </div>
 
-      <div className="row g-4">
-        <div className="col-md-7">
-          <div className="card shadow-sm border-0 p-4">
-            <h4 className="fw-bold text-dark mb-3">Envíanos un mensaje</h4>
+      <div className="row g-4 align-items-stretch">
+        <div className="col-12 col-lg-7">
+          <div className="card border-0 shadow-sm rounded-3 p-4 h-100">
+            <h4 className="fw-bold mb-3">Envíanos un mensaje</h4>
             <FormularioContacto />
           </div>
         </div>
 
-        <div className="col-md-5">
-          <div className="card shadow-sm border-0 p-4 bg-dark text-white h-100 d-flex flex-column justify-content-between">
+        <div className="col-12 col-lg-5">
+          <div className="card border-0 shadow-sm rounded-3 bg-dark text-white p-4 h-100 d-flex flex-column justify-content-between">
             <div>
-              <h4 className="fw-bold mb-4 text-warning">Información de Atención</h4>
-              <ul className="list-unstyled d-flex flex-column gap-3 mb-4">
-                <li className="d-flex align-items-start gap-3">
-                  <span className="fs-4">📍</span>
-                  <div>
-                    <strong className="d-block text-white">Dirección Principal:</strong>
-                    <span className="text-light opacity-75 small">Av. Principal #1234, Santiago, Chile</span>
-                  </div>
-                </li>
-                <li className="d-flex align-items-start gap-3">
-                  <span className="fs-4">📞</span>
-                  <div>
-                    <strong className="d-block text-white">Teléfonos de Contacto:</strong>
-                    <span className="text-light opacity-75 small">+56 9 1234 5678 / +56 2 2987 6543</span>
-                  </div>
-                </li>
-                <li className="d-flex align-items-start gap-3">
-                  <span className="fs-4">✉️</span>
-                  <div>
-                    <strong className="d-block text-white">Correo Electrónico:</strong>
-                    <span className="text-light opacity-75 small">contacto@veterinaria.cl</span>
-                  </div>
-                </li>
-                <li className="d-flex align-items-start gap-3">
-                  <span className="fs-4">⏰</span>
-                  <div>
-                    <strong className="d-block text-white">Horario de Atención:</strong>
-                    <span className="text-light opacity-75 small">Lunes a Sábado: 08:00 - 21:00 hrs</span>
-                  </div>
-                </li>
-              </ul>
+              <h4 className="fw-bold text-warning mb-4">Información de Atención</h4>
+
+              <div className="d-flex align-items-start gap-3 mb-4">
+                <span className="fs-4">📍</span>
+                <div>
+                  <strong className="d-block">Dirección Principal:</strong>
+                  <span className="text-light opacity-75">Av. Principal #1234, Santiago, Chile</span>
+                </div>
+              </div>
+
+              <div className="d-flex align-items-start gap-3 mb-4">
+                <span className="fs-4">📞</span>
+                <div>
+                  <strong className="d-block">Teléfonos de Contacto:</strong>
+                  <span className="text-light opacity-75">+56 9 1234 5678 / +56 2 2987 6543</span>
+                </div>
+              </div>
+
+              <div className="d-flex align-items-start gap-3 mb-4">
+                <span className="fs-4">✉️</span>
+                <div>
+                  <strong className="d-block">Correo Electrónico:</strong>
+                  <span className="text-light opacity-75">contacto@veterinaria.cl</span>
+                </div>
+              </div>
+
+              <div className="d-flex align-items-start gap-3 mb-4">
+                <span className="fs-4">⏰</span>
+                <div>
+                  <strong className="d-block">Horario de Atención:</strong>
+                  <span className="text-light opacity-75">Lunes a Sábado: 08:00 - 21:00 hrs</span>
+                </div>
+              </div>
             </div>
 
-            <div className="bg-secondary p-3 rounded text-center small text-white">
-              🚨 <strong>Urgencias Médicas:</strong> Atención disponible con turno clínico según agenda telefónica.
+            <div className="p-3 rounded-3 bg-secondary bg-opacity-25 border border-secondary">
+              <p className="mb-0 small">
+                🚨 <strong>Urgencias Médicas:</strong> Atención disponible con turno clínico según agenda telefónica.
+              </p>
             </div>
           </div>
         </div>

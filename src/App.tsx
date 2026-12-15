@@ -20,6 +20,7 @@ import { AdminPage } from './components/pages/AdminPage';
 import { RecepcionistaPage } from './components/pages/RecepcionistaPage';
 import { VeterinarioPage } from './components/pages/VeterinarioPage';
 import { ClientePerfilPage } from './components/pages/ClientePerfilPage';
+import { PagoPage } from './components/pages/PagoPage';
 
 export const App: React.FC = () => {
   const [user, setUser] = useState<User | null>(null);
@@ -167,6 +168,12 @@ export const App: React.FC = () => {
             }
           />
         </Route>
+
+        <Route
+          path="pago"
+          element={<PagoPage onClearCart={handleClearCart} />}
+        />
+        
       </Routes>
     </BrowserRouter>
   );

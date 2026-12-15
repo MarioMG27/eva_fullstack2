@@ -48,7 +48,7 @@ export const TablaCitasRecepcion: React.FC = () => {
       const [citasApi, mascotasApi, usuariosApi] = await Promise.all([
         citaService.obtenerTodas(),
         mascotaService.obtenerTodas().catch(() => []),
-        authService.getUsers().catch(() => []),
+        authService.getAllUsers().catch(() => []),
       ]);
 
       setCitasRaw(citasApi);

@@ -13,7 +13,10 @@ const mapUserFromApi = (raw: any): User => {
 
   return {
     id: apiUser.id || Date.now(),
-    nombre: apiUser.nombre || apiUser.name || (apiUser.correo || apiUser.email || 'Usuario').split('@')[0],
+    nombre:
+      apiUser.nombre ||
+      apiUser.name ||
+      (apiUser.correo || apiUser.email || 'Usuario').split('@')[0],
     email: apiUser.correo || apiUser.email || '',
     rol: rolNormalizado as User['rol'],
     telefono: apiUser.telefono || '',
@@ -31,10 +34,8 @@ const CLAVES_INICIALES: Record<string, string> = {
   'miguel@gmail.com': '1234',
 };
 
-
-
 export const authService = {
-  // Iniciar sesión contra el microservicio 8081 (con respaldo local sincronizado)
+  // Iniciar sesión contra el microservicio 8081 (con validación estricta de contraseña)
   login: async (email: string, password: string): Promise<User | null> => {
     const emailLimpio = email.trim().toLowerCase();
 
@@ -42,8 +43,16 @@ export const authService = {
       return null;
     }
 
+    // Buscar si existe una contraseña conocida en usuarios registrados localmente o en CLAVES_INICIALES
+    const guardados = localStorage.getItem(STORAGE_USERS_LIST_KEY);
+    const usuariosRegistrados: any[] = guardados ? JSON.parse(guardados) : [];
+    const encontradoLocal = usuariosRegistrados.find(
+      (u) => u.email?.toLowerCase() === emailLimpio
+    );
+    const claveLocalEsperada = encontradoLocal?.password || CLAVES_INICIALES[emailLimpio];
+
     try {
-      // 1. Petición al microservicio de usuarios (enviamos 'correo' y 'email' para compatibilidad total)
+      // 1. Petición al microservicio de usuarios (8081)
       const respuesta = await fetch(`${API_AUTH_URL}/login`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -56,23 +65,39 @@ export const authService = {
 
       if (respuesta.ok) {
         const data = await respuesta.json();
-        const usuarioApi = mapUserFromApi(data);
-        localStorage.setItem(STORAGE_USER_KEY, JSON.stringify(usuarioApi));
-        return usuarioApi;
+        const rawUser = data?.usuario || data?.user || data;
+
+        // Verificar que la API realmente devolvió un usuario con correo válido
+        if (rawUser && (rawUser.correo || rawUser.email)) {
+          // Si la API incluye el campo password/clave en el JSON, validarlo estrictamente
+          const claveApi = rawUser.password || rawUser.clave;
+          if (claveApi && claveApi !== password) {
+            return null;
+          }
+
+          // Si el usuario tiene clave definida en CLAVES_INICIALES o localStorage y la API no validó clave en backend,
+          // verificamos que coincida para evitar accesos con cualquier carácter
+          if (!claveApi && claveLocalEsperada && password !== claveLocalEsperada) {
+            return null;
+          }
+
+          const usuarioApi = mapUserFromApi(data);
+          localStorage.setItem(STORAGE_USER_KEY, JSON.stringify(usuarioApi));
+          return usuarioApi;
+        }
+      } else if (respuesta.status === 401 || respuesta.status === 403) {
+        // El backend rechazó explícitamente las credenciales
+        return null;
       }
     } catch {
       // Si el microservicio no responde, pasamos al respaldo local
     }
 
     // 2. Respaldo local (usuarios registrados en el navegador)
-    const guardados = localStorage.getItem(STORAGE_USERS_LIST_KEY);
-    const usuariosRegistrados: any[] = guardados ? JSON.parse(guardados) : [];
-
-    const encontradoLocal = usuariosRegistrados.find(
-      (u) => u.email.toLowerCase() === emailLimpio && u.password === password
-    );
-
     if (encontradoLocal) {
+      if (encontradoLocal.password !== password) {
+        return null;
+      }
       const { password: _, ...usuarioSinClave } = encontradoLocal;
       localStorage.setItem(STORAGE_USER_KEY, JSON.stringify(usuarioSinClave));
       return usuarioSinClave;
@@ -80,7 +105,10 @@ export const authService = {
 
     // 3. Respaldo con usuarios base de tu tabla MySQL
     const claveEsperada = CLAVES_INICIALES[emailLimpio];
-    if (claveEsperada && password === claveEsperada) {
+    if (claveEsperada) {
+      if (password !== claveEsperada) {
+        return null;
+      }
       const encontradoInicial = INITIAL_USERS.find(
         (u) => u.email.toLowerCase() === emailLimpio
       ) || {
@@ -327,5 +355,10 @@ export const cartService = {
 
   clearCart: (): void => {
     localStorage.removeItem(STORAGE_CART_KEY);
+  },
+
+  // Alias para compatibilidad con componentes que llamen a getUsers()
+  getUsers: async (): Promise<User[]> => {
+    return authService.getAllUsers();
   },
 };

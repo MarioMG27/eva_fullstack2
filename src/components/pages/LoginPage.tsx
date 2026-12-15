@@ -8,12 +8,18 @@ interface LoginPageProps {
   onLoginSuccess: (user: User) => void;
 }
 
+interface LoginFieldErrors {
+  email?: string;
+  password?: string;
+}
+
 export const LoginPage: React.FC<LoginPageProps> = ({ onLoginSuccess }) => {
   const navigate = useNavigate();
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [mostrarPassword, setMostrarPassword] = useState(false);
-  const [error, setError] = useState('');
+  const [fieldErrors, setFieldErrors] = useState<LoginFieldErrors>({});
+  const [generalError, setGeneralError] = useState('');
   const [cargando, setCargando] = useState(false);
 
   const redirigirPorRol = (usuario: User) => {
@@ -34,26 +40,42 @@ export const LoginPage: React.FC<LoginPageProps> = ({ onLoginSuccess }) => {
     }
   };
 
+  const validarCampos = (): boolean => {
+    const errores: LoginFieldErrors = {};
+
+    if (!email.trim()) {
+      errores.email = 'Por favor ingresa tu correo electrónico.';
+    } else if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())) {
+      errores.email = 'Ingresa un correo electrónico válido (ej: usuario@correo.cl).';
+    }
+
+    if (!password.trim()) {
+      errores.password = 'Por favor ingresa tu contraseña.';
+    }
+
+    setFieldErrors(errores);
+    return Object.keys(errores).length === 0;
+  };
+
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    setError('');
+    setGeneralError('');
 
-    if (!email.trim() || !password.trim()) {
-      setError('Por favor ingresa tu correo electrónico y contraseña.');
+    if (!validarCampos()) {
       return;
     }
 
     setCargando(true);
     try {
-      const usuario = await authService.login(email, password);
+      const usuario = await authService.login(email.trim(), password);
       if (usuario) {
         onLoginSuccess(usuario);
         redirigirPorRol(usuario);
       } else {
-        setError('Correo electrónico o contraseña incorrectos.');
+        setGeneralError('Correo electrónico o contraseña incorrectos.');
       }
     } catch {
-      setError('Ocurrió un error al intentar iniciar sesión. Inténtalo nuevamente.');
+      setGeneralError('Ocurrió un error al intentar iniciar sesión. Inténtalo nuevamente.');
     } finally {
       setCargando(false);
     }
@@ -72,13 +94,13 @@ export const LoginPage: React.FC<LoginPageProps> = ({ onLoginSuccess }) => {
           </p>
         </div>
 
-        {error && (
+        {generalError && (
           <div className="alert alert-danger py-2 px-3 small fw-semibold" role="alert">
-            {error}
+            ⚠️ {generalError}
           </div>
         )}
 
-        <form onSubmit={handleSubmit}>
+        <form onSubmit={handleSubmit} noValidate>
           <div className="mb-3">
             <label htmlFor="loginEmail" className="form-label fw-bold small text-dark">
               Correo Electrónico
@@ -86,13 +108,22 @@ export const LoginPage: React.FC<LoginPageProps> = ({ onLoginSuccess }) => {
             <input
               id="loginEmail"
               type="email"
-              className="form-control"
+              className={`form-control ${fieldErrors.email ? 'is-invalid border-danger' : ''}`}
               placeholder="ejemplo@correo.cl"
               value={email}
-              onChange={(e) => setEmail(e.target.value)}
-              required
+              onChange={(e) => {
+                setEmail(e.target.value);
+                if (fieldErrors.email) {
+                  setFieldErrors((prev) => ({ ...prev, email: undefined }));
+                }
+              }}
               autoComplete="email"
             />
+            {fieldErrors.email && (
+              <div className="text-danger small fw-semibold mt-1">
+                ⚠️ {fieldErrors.email}
+              </div>
+            )}
           </div>
 
           <div className="mb-4">
@@ -103,22 +134,31 @@ export const LoginPage: React.FC<LoginPageProps> = ({ onLoginSuccess }) => {
               <input
                 id="loginPassword"
                 type={mostrarPassword ? 'text' : 'password'}
-                className="form-control"
+                className={`form-control ${fieldErrors.password ? 'is-invalid border-danger' : ''}`}
                 placeholder="Ingresa tu contraseña"
                 value={password}
-                onChange={(e) => setPassword(e.target.value)}
-                required
+                onChange={(e) => {
+                  setPassword(e.target.value);
+                  if (fieldErrors.password) {
+                    setFieldErrors((prev) => ({ ...prev, password: undefined }));
+                  }
+                }}
                 autoComplete="current-password"
               />
               <button
                 type="button"
-                className="btn btn-outline-secondary"
+                className={`btn ${fieldErrors.password ? 'btn-outline-danger' : 'btn-outline-secondary'}`}
                 onClick={() => setMostrarPassword((prev) => !prev)}
                 tabIndex={-1}
               >
                 {mostrarPassword ? 'Ocultar' : 'Ver'}
               </button>
             </div>
+            {fieldErrors.password && (
+              <div className="text-danger small fw-semibold mt-1">
+                ⚠️ {fieldErrors.password}
+              </div>
+            )}
           </div>
 
           <Button

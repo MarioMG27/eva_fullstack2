@@ -1,7 +1,8 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { Button } from '../atoms/Button';
 import { FormField } from '../molecules/FormField';
 import { mensajeService } from '../../services/mensajeService';
+import { authService } from '../../services/authService';
 
 export const FormularioContacto: React.FC = () => {
   const [nombre, setNombre] = useState('');
@@ -10,6 +11,16 @@ export const FormularioContacto: React.FC = () => {
   const [mensaje, setMensaje] = useState('');
   const [enviando, setEnviando] = useState(false);
   const [enviado, setEnviado] = useState(false);
+
+  const usuarioActivo = authService.getCurrentUser();
+
+  useEffect(() => {
+    const currentUser = authService.getCurrentUser();
+    if (currentUser) {
+      setNombre(currentUser.nombre || '');
+      setEmail(currentUser.email || '');
+    }
+  }, []);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -31,8 +42,9 @@ export const FormularioContacto: React.FC = () => {
 
       setEnviado(true);
       setTimeout(() => {
-        setNombre('');
-        setEmail('');
+        const currentUser = authService.getCurrentUser();
+        setNombre(currentUser?.nombre || '');
+        setEmail(currentUser?.email || '');
         setAsunto('');
         setMensaje('');
         setEnviado(false);
@@ -59,6 +71,14 @@ export const FormularioContacto: React.FC = () => {
 
   return (
     <form onSubmit={handleSubmit}>
+      {usuarioActivo && (
+        <div className="mb-3">
+          <span className="badge bg-success-subtle text-success border border-success-subtle">
+            ✓ Datos completados desde tu cuenta
+          </span>
+        </div>
+      )}
+
       <FormField
         label="Nombre Completo"
         type="text"
