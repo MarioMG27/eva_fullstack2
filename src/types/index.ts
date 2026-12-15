@@ -11,10 +11,12 @@ export interface Product {
 export type UserRole = 'cliente' | 'admin' | 'recepcionista' | 'veterinario';
 
 export interface User {
-  id?: number;
+  id: number;
   nombre: string;
   email: string;
-  rol: UserRole;
+  rol: 'admin' | 'recepcionista' | 'veterinario' | 'cliente';
+  telefono?: string;
+  direccion?: string;
 }
 
 export interface CartItem {

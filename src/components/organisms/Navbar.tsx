@@ -1,151 +1,116 @@
-import React, { useState } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import React from 'react';
+import { Link, NavLink, useNavigate } from 'react-router-dom';
 import type { User } from '../../types';
-import { Button } from '../atoms/Button';
 
 interface NavbarProps {
-  cartCount: number;
   user: User | null;
+  cartCount: number;
   onLogout: () => void;
 }
 
-export const Navbar: React.FC<NavbarProps> = ({ cartCount, user, onLogout }) => {
+export const Navbar: React.FC<NavbarProps> = ({ user, cartCount, onLogout }) => {
   const navigate = useNavigate();
-  const [menuAbierto, setMenuAbierto] = useState(false);
 
-  const cerrarMenu = () => setMenuAbierto(false);
+  // Determina la ruta y etiqueta del botón según el rol del usuario
+  const obtenerConfigPanel = (rol?: string) => {
+    switch (rol?.toLowerCase()) {
+      case 'admin':
+        return { ruta: '/admin', texto: '🔑 Panel Admin', clase: 'btn-warning text-dark' };
+      case 'recepcionista':
+        return { ruta: '/recepcionista', texto: '📋 Panel Recepción', clase: 'btn-info text-dark' };
+      case 'veterinario':
+        return { ruta: '/veterinario', texto: '🩺 Panel Veterinario', clase: 'btn-primary' };
+      case 'cliente':
+      default:
+        return { ruta: '/perfil', texto: '👤 Mi Perfil', clase: 'btn-outline-info' };
+    }
+  };
+
+  const panel = obtenerConfigPanel(user?.rol);
+
+  const handleSalir = () => {
+    onLogout();
+    navigate('/login');
+  };
 
   return (
-    <nav className="navbar navbar-expand-lg navbar-dark bg-dark sticky-top shadow-sm w-100 py-2">
-      <div className="container-fluid px-3 px-sm-4 px-lg-5">
-        {/* Logo con tamaño fijo controlado y título más visible */}
-        <Link
-          className="navbar-brand d-flex align-items-center gap-2 gap-lg-3 me-3 me-lg-4 py-0"
-          to="/"
-          onClick={cerrarMenu}
-        >
+    <nav className="navbar navbar-expand-lg navbar-dark bg-dark shadow-sm sticky-top py-2">
+      <div className="container-fluid px-3 px-lg-5">
+        <Link className="navbar-brand d-flex align-items-center fw-bold gap-2" to="/">
           <img
             src="/img/logo.jpg"
-            alt="Logo Veterinaria"
-            className="rounded flex-shrink-0"
-            style={{ width: '48px', height: '48px', objectFit: 'cover' }}
+            alt="PetShop Veterinaria"
+            width="34"
+            height="34"
+            className="rounded-2 object-fit-cover bg-white"
           />
-          <span className="fw-bold text-truncate" style={{ fontSize: '1.35rem' }}>
-            PetShop Veterinaria
-          </span>
+          <span>PetShop Veterinaria</span>
         </Link>
 
-        {/* Botón hamburguesa para celular y tablet */}
         <button
-          className="navbar-toggler border-secondary py-1 px-2"
+          className="navbar-toggler"
           type="button"
-          onClick={() => setMenuAbierto((prev) => !prev)}
-          aria-controls="navbarContent"
-          aria-expanded={menuAbierto}
+          data-bs-toggle="collapse"
+          data-bs-target="#navbarMain"
+          aria-controls="navbarMain"
+          aria-expanded="false"
           aria-label="Toggle navigation"
         >
-          <span className="navbar-toggler-icon" style={{ width: '1.2em', height: '1.2em' }}></span>
+          <span className="navbar-toggler-icon" />
         </button>
 
-        {/* Menú de Navegación */}
-        <div className={`collapse navbar-collapse ${menuAbierto ? 'show' : ''}`} id="navbarContent">
-          <ul
-            className="navbar-nav me-auto mb-2 mb-lg-0 gap-lg-2"
-            style={{ fontSize: '1.08rem' }}
-          >
+        <div className="collapse navbar-collapse" id="navbarMain">
+          <ul className="navbar-nav me-auto mb-2 mb-lg-0 ms-lg-3 gap-lg-2">
             <li className="nav-item">
-              <Link className="nav-link px-2 text-nowrap" to="/" onClick={cerrarMenu}>Inicio</Link>
+              <NavLink className="nav-link" to="/">Inicio</NavLink>
             </li>
             <li className="nav-item">
-              <Link className="nav-link px-2 text-nowrap" to="/tienda" onClick={cerrarMenu}>Tienda</Link>
+              <NavLink className="nav-link" to="/tienda">Tienda</NavLink>
             </li>
             <li className="nav-item">
-              <Link className="nav-link px-2 text-nowrap" to="/servicios" onClick={cerrarMenu}>Servicios</Link>
+              <NavLink className="nav-link" to="/servicios">Servicios</NavLink>
             </li>
             <li className="nav-item">
-              <Link className="nav-link px-2 text-nowrap" to="/nosotros" onClick={cerrarMenu}>Nosotros</Link>
+              <NavLink className="nav-link" to="/nosotros">Nosotros</NavLink>
             </li>
             <li className="nav-item">
-              <Link className="nav-link px-2 text-nowrap" to="/contacto" onClick={cerrarMenu}>Contacto</Link>
+              <NavLink className="nav-link" to="/contacto">Contacto</NavLink>
             </li>
-
-            {/* Accesos de navegación estrictamente por ROL */}
-            {user?.rol === 'cliente' && (
-              <li className="nav-item">
-                <Link className="nav-link px-2 text-success fw-bold text-nowrap" to="/perfil" onClick={cerrarMenu}>
-                  Mi Perfil
-                </Link>
-              </li>
-            )}
-
-            {user?.rol === 'admin' && (
-              <li className="nav-item">
-                <Link className="nav-link px-2 text-warning fw-bold text-nowrap" to="/admin" onClick={cerrarMenu}>
-                  Panel Admin
-                </Link>
-              </li>
-            )}
-
-            {user?.rol === 'recepcionista' && (
-              <li className="nav-item">
-                <Link className="nav-link px-2 text-info fw-bold text-nowrap" to="/recepcionista" onClick={cerrarMenu}>
-                  Panel Recepción
-                </Link>
-              </li>
-            )}
-
-            {user?.rol === 'veterinario' && (
-              <li className="nav-item">
-                <Link className="nav-link px-2 text-primary fw-bold text-nowrap" to="/veterinario" onClick={cerrarMenu}>
-                  Panel Veterinario
-                </Link>
-              </li>
-            )}
           </ul>
 
-          {/* Área de usuario y Carrito */}
-          <div className="d-flex flex-wrap align-items-center gap-2 gap-lg-3 pt-2 pt-lg-0 border-top border-secondary border-lg-0 mt-2 mt-lg-0">
-            <Link
-              to="/carrito"
-              className="btn btn-outline-light position-relative text-nowrap d-inline-flex align-items-center gap-2 px-3"
-              onClick={cerrarMenu}
-            >
-              🛒 Carrito
+          <div className="d-flex flex-wrap align-items-center gap-2">
+            <Link to="/carrito" className="btn btn-outline-light btn-sm d-flex align-items-center gap-1">
+              <span>🛒 Carrito</span>
               {cartCount > 0 && (
-                <span className="badge rounded-pill bg-danger ms-1">
-                  {cartCount}
-                </span>
+                <span className="badge bg-success rounded-pill">{cartCount}</span>
               )}
             </Link>
 
             {user ? (
-              <div className="d-flex align-items-center gap-2">
-                <span className="text-light text-nowrap">
-                  Hola, <strong>{user.nombre}</strong>
+              <>
+                <Link
+                  to={panel.ruta}
+                  className={`btn btn-sm fw-bold ${panel.clase}`}
+                >
+                  {panel.texto}
+                </Link>
+
+                <span className="text-light small ms-1 d-none d-xl-inline">
+                  Hola, <strong>{user.nombre || 'Usuario'}</strong>
                 </span>
-                <Button
-                  variant="danger"
-                  size="sm"
-                  className="text-nowrap px-3"
-                  onClick={() => {
-                    cerrarMenu();
-                    onLogout();
-                  }}
+
+                <button
+                  type="button"
+                  onClick={handleSalir}
+                  className="btn btn-danger btn-sm fw-semibold"
                 >
                   Salir
-                </Button>
-              </div>
+                </button>
+              </>
             ) : (
-              <Button
-                variant="primary"
-                className="text-nowrap px-3"
-                onClick={() => {
-                  cerrarMenu();
-                  navigate('/login');
-                }}
-              >
+              <Link to="/login" className="btn btn-primary btn-sm fw-semibold px-3">
                 Iniciar Sesión
-              </Button>
+              </Link>
             )}
           </div>
         </div>
